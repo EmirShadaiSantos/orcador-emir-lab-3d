@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orçador Online | Emir Lab 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js & Loaders -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <!-- OpenCascade / OCCT Import JS para leitura real de arquivos .STEP / .STP -->
+    <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js"></script>
+    <!-- Ícones Lucide -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #090d16; color: #f8fafc; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 9999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- Cabeçalho Compacto -->
+    <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Logo (5 cliques rápidos abrem o acesso secreto admin) -->
+            <div onclick="handleLogoSecretClick()" class="flex items-center gap-3 cursor-pointer select-none">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <i data-lucide="box" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">Emir Lab 3D</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                            Orçador Instantâneo
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Manufatura Aditiva & Usinagem Digital</p>
+                </div>
+            </div>
+
+            <!-- Seletor de Modalidade -->
+            <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-inner">
+                <button type="button" id="srv-btn-fdm" onclick="selectService('fdm')"
+                    class="srv-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    <span>3D FDM</span>
+                </button>
+                <button type="button" id="srv-btn-resin" onclick="selectService('resin')"
+                    class="srv-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                    <i data-lucide="droplet" class="w-3.5 h-3.5"></i>
+                    <span>Resina</span>
+                </button>
+                <button type="button" id="srv-btn-cnc" onclick="selectService('cnc')"
+                    class="srv-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                    <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
+                    <span>CNC Router</span>
+                </button>
+            </div>
+
+            <!-- Selo de Cotação Segura -->
+            <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500">
+                <i data-lucide="lock" class="w-3 h-3 text-emerald-500/70"></i>
+                <span>Cotação Segura</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- COLUNA ESQUERDA: Visualizador 3D (7 colunas) -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+                <div class="relative rounded-2xl bg-slate-900/60 border border-slate-800/90 overflow-hidden shadow-2xl">
+                    
+                    <!-- Barra Flutuante Superior -->
+                    <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 backdrop-blur-md border border-slate-800/90 shadow-lg">
+                            <span id="serviceDot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                            <span id="fileNameLabel" class="text-xs font-medium text-slate-200 truncate max-w-[160px] sm:max-w-[230px]">
+                                Nenhum arquivo carregado
+                            </span>
+                            <span id="fileFormatBadge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-800 text-sky-400">
+                                STL
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="loadSampleModel('tech')"
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 backdrop-blur-md border border-slate-800 text-[11px] font-medium text-slate-300 transition-colors">
+                                Exemplo 12 cm
+                            </button>
+                            <button type="button" onclick="loadSampleModel('ref300')"
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 backdrop-blur-md border border-slate-800 text-[11px] font-medium text-slate-300 transition-colors">
+                                Ref. 30 cm
+                            </button>
+                            <button type="button" onclick="loadSampleModel('large')"
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-slate-800 backdrop-blur-md border border-slate-800 text-[11px] font-medium text-slate-300 transition-colors">
+                                Ref. 100 cm
+                            </button>
+                            <button type="button" onclick="triggerFileInput()"
+                                class="cursor-pointer px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-sky-500/20 transition-all">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Enviar Arquivo</span>
+                            </button>
+                            <input type="file" id="fileInput" accept=".stl,.step,.stp" class="hidden" onchange="handleFileUpload(event)">
+                        </div>
+                    </div>
+
+                    <!-- Área do Canvas 3D -->
+                    <div id="viewerContainer"
+                        ondragover="handleDragOver(event)"
+                        ondragleave="handleDragLeave(event)"
+                        ondrop="handleDrop(event)"
+                        class="relative w-full h-[380px] sm:h-[440px] bg-[radial-gradient(circle_at_center,#131c31_0%,#090d16_100%)] cursor-grab active:cursor-grabbing">
+
+                        <!-- Overlay Inicial de Upload -->
+                        <div id="dropOverlay" onclick="triggerFileInput()"
+                            class="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-opacity">
+                            <div class="w-full max-w-sm border-2 border-dashed border-slate-700/80 hover:border-sky-500/60 bg-slate-950/60 backdrop-blur-sm rounded-2xl p-6 transition-all group">
+                                <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 group-hover:border-sky-500/40 flex items-center justify-center mx-auto mb-3 shadow-lg">
+                                    <i data-lucide="file-up" class="w-6 h-6 text-sky-400"></i>
+                                </div>
+                                <p class="text-sm font-bold text-white">Arraste seu arquivo 3D ou clique aqui</p>
+                                <p id="acceptedFormatsHint" class="text-xs text-slate-400 mt-1">
+                                    Formatos aceitos: <span class="text-sky-400 font-medium">.STL</span> ou <span class="text-sky-400 font-medium">.STEP / .STP</span>
+                                </p>
+                                <div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                    <span>Leitura instantânea e segura no navegador</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Overlay de Processamento STEP -->
+                        <div id="loadingOverlay" class="hidden absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+                            <div class="w-9 h-9 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+                            <p class="text-xs font-semibold text-sky-300">Processando geometria 3D...</p>
+                        </div>
+                    </div>
+
+                    <!-- Barra Inferior de Dimensões, Rotação & Escala -->
+                    <div class="border-t border-slate-800/90 bg-slate-950/90 px-4 py-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 sm:gap-4 text-xs">
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] uppercase tracking-wider">Largura (X)</span>
+                                    <span id="dimX" class="font-semibold text-slate-200">0.0 cm</span>
+                                </div>
+                                <div class="h-6 w-px bg-slate-800"></div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] uppercase tracking-wider">Profund. (Y)</span>
+                                    <span id="dimY" class="font-semibold text-slate-200">0.0 cm</span>
+                                </div>
+                                <div class="h-6 w-px bg-slate-800"></div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] uppercase tracking-wider">Altura (Z)</span>
+                                    <span id="dimZ" class="font-semibold text-slate-200">0.0 cm</span>
+                                </div>
+                                <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+                                <div class="hidden sm:block">
+                                    <span class="text-slate-500 block text-[10px] uppercase tracking-wider">Volume Malha</span>
+                                    <span id="dimVol" class="font-semibold text-sky-400">0.0 cm³</span>
+                                </div>
+                            </div>
+
+                            <!-- Controles de Rotação na Mesa -->
+                            <div class="flex items-center gap-1 bg-slate-900/90 border border-slate-800 rounded-xl p-1">
+                                <span class="text-[10px] text-slate-400 font-medium px-1.5 flex items-center gap-1">
+                                    <i data-lucide="rotate-cw" class="w-3 h-3 text-sky-400"></i> Girar:
+                                </span>
+                                <button type="button" onclick="rotateModelAxis('x')" title="Girar 90° no eixo X"
+                                    class="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 border border-slate-800/80 transition-colors">
+                                    X 90°
+                                </button>
+                                <button type="button" onclick="rotateModelAxis('y')" title="Girar 90° no eixo Y"
+                                    class="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 border border-slate-800/80 transition-colors">
+                                    Y 90°
+                                </button>
+                                <button type="button" onclick="rotateModelAxis('z')" title="Girar 90° no eixo Z"
+                                    class="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 border border-slate-800/80 transition-colors">
+                                    Z 90°
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Linha de Escala e Edição Direta de Altura -->
+                        <div class="pt-2 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-slate-400 font-medium">Escala:</span>
+                                <input type="range" id="scaleSlider" min="25" max="300" value="100" oninput="updateScaleFromSlider(this.value)" class="w-24 sm:w-28">
+                                <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg px-2 py-1">
+                                    <input type="number" id="scaleInput" value="100" min="10" max="1000" onchange="updateScaleFromInput(this.value)"
+                                        class="w-11 bg-transparent text-right text-xs font-semibold text-white focus:outline-none">
+                                    <span class="text-xs text-slate-400 ml-0.5">%</span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-slate-400 font-medium" title="Digite a altura final desejada em centímetros para redimensionar proporcionalmente">
+                                    Altura desejada:
+                                </span>
+                                <div class="flex items-center bg-slate-900 border border-sky-500/30 rounded-lg px-2 py-1">
+                                    <input type="number" id="targetHeightInput" placeholder="0" min="0.1" max="300" step="0.5" onchange="updateScaleFromTargetHeight(this.value)"
+                                        class="w-14 bg-transparent text-right text-xs font-semibold text-sky-300 focus:outline-none">
+                                    <span class="text-[11px] text-slate-400 ml-1">cm</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alerta Dinâmico de Área de Máquina -->
+                <div id="machineAlertBox" class="hidden rounded-xl p-3.5 border text-xs flex items-start gap-3">
+                    <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <div class="flex-1">
+                        <p id="machineAlertTitle" class="font-semibold"></p>
+                        <p id="machineAlertDesc" class="opacity-85 mt-0.5"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUNA DIREITA: Parâmetros & Orçamento (5 colunas) -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+                
+                <div class="rounded-2xl bg-slate-900/60 border border-slate-800/90 p-5 shadow-xl space-y-5">
+                    
+                    <!-- 0. Tipo de Impressão / Preset (FDM) -->
+                    <div id="sectionPreset">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tipo de Impressão (Preset)</label>
+                            <span id="presetBadgeInfo" class="text-[11px] text-sky-400 font-medium">Ajuste automático</span>
+                        </div>
+                        <div id="presetGrid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <!-- 1. Material -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. Material</label>
+                            <span id="materialBadgeInfo" class="text-[11px] text-sky-400 font-medium">Estética e protótipos</span>
+                        </div>
+                        <div id="materialGrid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <!-- 2. Preenchimento / Estrutura -->
+                    <div id="sectionStructure">
+                        <div class="flex items-center justify-between mb-2">
+                            <label id="structureLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Preenchimento (Infill)</label>
+                            <span id="structureHint" class="text-[11px] text-slate-400">Densidade interna</span>
+                        </div>
+                        <div id="structureGrid" class="grid grid-cols-5 gap-1.5"></div>
+                    </div>
+
+                    <!-- 3. Qualidade -->
+                    <div id="sectionQuality">
+                        <div class="flex items-center justify-between mb-2">
+                            <label id="qualityLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Qualidade</label>
+                            <span id="qualityHint" class="text-[11px] text-slate-400">Acabamento superficial</span>
+                        </div>
+                        <div id="qualityGrid" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <!-- 4. Montagem / Emenda -->
+                    <div id="sectionSeam">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">4. Montagem & Tamanho</label>
+                            <span class="text-[11px] text-amber-400/90 font-medium">Máx. sem emenda: 80×80×100 cm</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="seam-no" onclick="setSeamOption(false)"
+                                class="seam-btn p-2.5 rounded-xl border text-left transition-all bg-sky-500/15 border-sky-500/50 text-white">
+                                <div class="text-xs font-semibold">Sem Emenda</div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">Peça única (até 80×80×100 cm)</div>
+                            </button>
+                            <button type="button" id="seam-yes" onclick="setSeamOption(true)"
+                                class="seam-btn p-2.5 rounded-xl border text-left transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+                                <div class="text-xs font-semibold">Com Emenda</div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">Peça seccionada (mais econômica)</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5. Acabamento -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label id="finishLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">5. Acabamento</label>
+                            <span class="text-[11px] text-slate-400">Pós-processamento</span>
+                        </div>
+                        <div id="finishGrid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <!-- Quantidade -->
+                    <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-200 block">Quantidade de Peças</span>
+                            <span class="text-[11px] text-emerald-400/90">2% de desconto a cada peça adicional</span>
+                        </div>
+                        <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1">
+                            <button type="button" onclick="changeQty(-1)" class="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-300 flex items-center justify-center font-bold">-</button>
+                            <input type="number" id="qtyInput" value="1" min="1" max="500" onchange="recalculateQuote()"
+                                class="w-10 bg-transparent text-center text-xs font-bold text-white focus:outline-none">
+                            <button type="button" onclick="changeQty(1)" class="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-300 flex items-center justify-center font-bold">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card de Resumo Financeiro -->
+                <div class="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-5 shadow-2xl">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800/80 text-xs">
+                        <div class="space-y-1">
+                            <div class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-400"></i>
+                                <span>Tempo estimado: <strong id="estTimeLabel" class="text-slate-200">0h 00m</strong></span>
+                            </div>
+                            <div class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="scale" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                <span id="estConsumptionPrefix">Consumo estimado: <strong id="estWeightLabel" class="text-slate-200">0 g</strong></span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[11px] text-slate-400 block">Valor Unitário</span>
+                            <span id="unitPriceLabel" class="text-sm font-bold text-slate-200">R$ 0,00</span>
+                        </div>
+                    </div>
+
+                    <div class="py-4 flex items-baseline justify-between">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Total Estimado</span>
+                            <span id="discountBadge" class="hidden text-[11px] text-emerald-400 font-medium">Desconto por lote aplicado</span>
+                        </div>
+                        <div class="text-right">
+                            <span id="totalPriceLabel" class="text-3xl font-extrabold tracking-tight text-white">R$ 0,00</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="sendToWhatsApp()"
+                        class="w-full py-3.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.99]">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        <span>Fechar Orçamento no WhatsApp</span>
+                    </button>
+                    <p class="text-[11px] text-center text-slate-500 mt-2.5">
+                        Envie o arquivo no atendimento para confirmação final de prazos e cores.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal de Configuração de Preços e Planilha -->
+    <div id="configModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4 text-sky-400"></i>
+                    <h2 class="font-bold text-sm text-white">Painel de Custos & Integração Planilha</h2>
+                </div>
+                <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="px-5 pt-3 border-b border-slate-800 flex gap-2 bg-slate-950/40">
+                <button type="button" onclick="switchConfigTab('fdm')" id="cfgTab-fdm" class="cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-400">3D FDM</button>
+                <button type="button" onclick="switchConfigTab('resin')" id="cfgTab-resin" class="cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">Resina</button>
+                <button type="button" onclick="switchConfigTab('cnc')" id="cfgTab-cnc" class="cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">CNC Router</button>
+                <button type="button" onclick="switchConfigTab('general')" id="cfgTab-general" class="cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">Planilha & WhatsApp</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+                <!-- Aba FDM -->
+                <div id="cfgPanel-fdm" class="space-y-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">PLA (R$/kg)</label>
+                            <input type="number" id="cfg_pla_price" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">PETG (R$/kg)</label>
+                            <input type="number" id="cfg_petg_price" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">ABS (R$/kg)</label>
+                            <input type="number" id="cfg_abs_price" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">TPU (R$/kg)</label>
+                            <input type="number" id="cfg_tpu_price" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">Hora-Máquina FDM (R$/h)</label>
+                            <input type="number" id="cfg_fdm_hour" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Vazão Média (cm³/h)</label>
+                            <input type="number" id="cfg_fdm_flow" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Lixamento/Primer (R$/cm²)</label>
+                            <input type="number" step="0.01" id="cfg_fdm_paint" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba Resina -->
+                <div id="cfgPanel-resin" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">Standard (R$/L)</label>
+                            <input type="number" id="cfg_res_std" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">ABS-Like (R$/L)</label>
+                            <input type="number" id="cfg_res_abs" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Flexível (R$/L)</label>
+                            <input type="number" id="cfg_res_flex" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Alta Temp (R$/L)</label>
+                            <input type="number" id="cfg_res_temp" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">Hora-Máquina Resina (R$/h)</label>
+                            <input type="number" id="cfg_res_hour" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Velocidade Z (mm/h)</label>
+                            <input type="number" id="cfg_res_zspeed" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba CNC -->
+                <div id="cfgPanel-cnc" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">PEAD (R$/cm³)</label>
+                            <input type="number" step="0.01" id="cfg_cnc_pead" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Alumínio (R$/cm³)</label>
+                            <input type="number" step="0.01" id="cfg_cnc_alu" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">MDF/Naval (R$/cm³)</label>
+                            <input type="number" step="0.01" id="cfg_cnc_mdf" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Acrílico (R$/cm³)</label>
+                            <input type="number" step="0.01" id="cfg_cnc_acr" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">Hora-Máquina CNC (R$/h)</label>
+                            <input type="number" id="cfg_cnc_hour" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Taxa Setup / Fresa (R$)</label>
+                            <input type="number" id="cfg_cnc_setup" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba Geral & Google Sheets -->
+                <div id="cfgPanel-general" class="hidden space-y-3">
+                    <div>
+                        <label class="text-slate-400 block mb-1">WhatsApp Comercial (com DDI 55)</label>
+                        <input type="text" id="cfg_whatsapp" placeholder="5575998478591" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-slate-400 block mb-1">Mínimo FDM (R$)</label>
+                            <input type="number" id="cfg_min_fdm" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Mínimo Resina (R$)</label>
+                            <input type="number" id="cfg_min_resin" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 block mb-1">Mínimo CNC (R$)</label>
+                            <input type="number" id="cfg_min_cnc" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1">Link CSV da Planilha Google Sheets (Opcional)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="cfg_sheetCsvUrl" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"
+                                class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white">
+                            <button type="button" onclick="syncFromGoogleSheets()" class="px-3 py-2 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30 font-semibold hover:bg-sky-500/30">
+                                Sincronizar
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">A planilha deve conter duas colunas: <code class="text-slate-300">chave</code> e <code class="text-slate-300">valor</code>.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button type="button" onclick="resetDefaultConfig()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white">Restaurar Padrão</button>
+                <button type="button" onclick="saveConfigFromModal()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold">Salvar Configurações</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toastMsg" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-white shadow-2xl flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastText">Configurações salvas!</span>
+    </div>
+
+    <!-- Modal de Senha (PIN) para Acesso Administrativo -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-alert" class="w-4 h-4 text-sky-400"></i>
+                    <h3 class="font-bold text-sm text-white">Acesso Restrito</h3>
+                </div>
+                <button type="button" onclick="closePinModal()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400">Digite o PIN de administrador para configurar preços e planilha:</p>
+            <input type="password" id="adminPinInput" maxlength="12" placeholder="••••"
+                onkeydown="if(event.key==='Enter') verifyAdminPin()"
+                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-center text-base tracking-widest font-bold text-white focus:outline-none focus:border-sky-500">
+            <div class="flex gap-2">
+                <button type="button" onclick="closePinModal()" class="flex-1 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-700">Cancelar</button>
+                <button type="button" onclick="verifyAdminPin()" class="flex-1 py-2 rounded-xl bg-sky-500 text-xs font-bold text-slate-950 hover:bg-sky-400">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ADMIN_PIN = '1234';
+        let adminUnlocked = false;
+        let logoClickCount = 0;
+        let logoClickTimer = null;
+
+        // 1. CONFIGURAÇÕES E TABELAS DE PREÇO CALIBRADAS (EMIR LAB 3D)
+        const DEFAULT_CONFIG = {
+            whatsapp: '5575998478591',
+            minFdmPrice: 25.00,
+            minResinPrice: 30.00,
+            minCncPrice: 50.00,
+            sheetCsvUrl: '',
+            // FDM (Calibrado pelas referências reais: 30cm = R$400 | 100cm = R$2.200)
+            plaPrice: 100,
+            petgPrice: 70,
+            absPrice: 110,
+            tpuPrice: 150,
+            fdmHourRate: 18,
+            fdmGigaHourRate: 42,
+            fdmFlowCm3PerHour: 13.5,
+            fdmPaintPerCm2: 0.18,
+            fdmPaintBase: 35,
+            seamMultiplier: 0.88,
+            // Resina
+            resStdPrice: 260,
+            resAbsPrice: 340,
+            resFlexPrice: 440,
+            resTempPrice: 520,
+            resHourRate: 24,
+            resZSpeedMmPerHour: 28,
+            // CNC Router
+            cncPeadPrice: 0.42,
+            cncAluPrice: 0.95,
+            cncMdfPrice: 0.25,
+            cncAcrPrice: 0.55,
+            cncHourRate: 85,
+            cncSetupFee: 35
+        };
+
+        let appConfig = loadSavedConfig();
+
+        function loadSavedConfig() {
+            try {
+                const raw = localStorage.getItem('emir_lab_3d_config_v4');
+                if (raw) return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+            } catch (e) {}
+            return { ...DEFAULT_CONFIG };
+        }
+
+        // Catálogo técnico por modalidade
+        const SERVICE_CATALOG = {
+            fdm: {
+                dotColor: 'bg-sky-400',
+                formatsHint: 'Formatos aceitos: <span class="text-sky-400 font-medium">.STL</span> ou <span class="text-sky-400 font-medium">.STEP / .STP</span>',
+                presets: [
+                    { id: 'sculpture', name: 'Escultura', desc: 'Leve (2% infill)', material: 'pla', structure: 2, quality: '0.20' },
+                    { id: 'decor', name: 'Peça Decorativa', desc: 'Padrão (15% infill)', material: 'pla', structure: 15, quality: '0.20' },
+                    { id: 'eng', name: 'Peça de Engenharia', desc: 'Reforçada (20% infill)', material: 'petg', structure: 20, quality: '0.20' },
+                    { id: 'resistance', name: 'Peça de Resistência', desc: 'Estrutural (30% ABS)', material: 'abs', structure: 30, quality: '0.20' }
+                ],
+                materials: [
+                    { id: 'pla', name: 'PLA', desc: 'Estética e protótipos', density: 1.24, getPrice: () => appConfig.plaPrice },
+                    { id: 'petg', name: 'PETG', desc: 'Resistência mecânica e química', density: 1.27, getPrice: () => appConfig.petgPrice },
+                    { id: 'abs', name: 'ABS', desc: 'Alta temperatura e impacto', density: 1.05, getPrice: () => appConfig.absPrice },
+                    { id: 'tpu', name: 'TPU Flexível', desc: 'Borracha / amortecimento', density: 1.21, getPrice: () => appConfig.tpuPrice }
+                ],
+                structures: [
+                    { val: 2, label: '2%', hint: 'Escultura' },
+                    { val: 15, label: '15%', hint: 'Decorativo' },
+                    { val: 20, label: '20%', hint: 'Engenharia' },
+                    { val: 30, label: '30%', hint: 'Resistência' },
+                    { val: 100, label: '100%', hint: 'Sólido' }
+                ],
+                qualities: [
+                    { id: '0.12', label: '0.12 mm', desc: 'Alta Definição', timeMult: 1.65 },
+                    { id: '0.20', label: '0.20 mm', desc: 'Padrão Ideal', timeMult: 1.00 },
+                    { id: '0.28', label: '0.28 mm', desc: 'Rápida / Bruta', timeMult: 0.72 }
+                ],
+                finishes: [
+                    { id: 'raw', name: 'Padrão (Cru)', desc: 'Direto da impressora' },
+                    { id: 'painted', name: 'Lixamento + Primer', desc: 'Preparado para pintura' }
+                ]
+            },
+            resin: {
+                dotColor: 'bg-purple-400',
+                formatsHint: 'Formatos aceitos: <span class="text-purple-400 font-medium">.STL</span> ou <span class="text-purple-400 font-medium">.STEP / .STP</span>',
+                presets: [],
+                materials: [
+                    { id: 'res_std', name: 'Resina Standard', desc: 'Miniaturas e detalhes finos', density: 1.15, getPrice: () => appConfig.resStdPrice },
+                    { id: 'res_abs', name: 'Resina ABS-Like', desc: 'Tenacidade e encaixes', density: 1.18, getPrice: () => appConfig.resAbsPrice },
+                    { id: 'res_flex', name: 'Resina Flexível', desc: 'Elastômero de precisão', density: 1.12, getPrice: () => appConfig.resFlexPrice },
+                    { id: 'res_temp', name: 'Alta Temperatura', desc: 'Moldes e engenharia térmica', density: 1.20, getPrice: () => appConfig.resTempPrice }
+                ],
+                structures: [
+                    { val: 100, label: 'Maciça', hint: '100%' },
+                    { val: 35, label: 'Oca 2mm', hint: 'Econômica' }
+                ],
+                qualities: [
+                    { id: '0.03', label: '0.03 mm', desc: 'Ultra 8K', timeMult: 1.55 },
+                    { id: '0.05', label: '0.05 mm', desc: 'Padrão HD', timeMult: 1.00 }
+                ],
+                finishes: [
+                    { id: 'raw', name: 'Lavagem + Cura UV', desc: 'Acabamento padrão' },
+                    { id: 'painted', name: 'Primer + Lixamento', desc: 'Superfície lisa pronta' }
+                ]
+            },
+            cnc: {
+                dotColor: 'bg-amber-400',
+                formatsHint: 'Formatos aceitos: <span class="text-amber-400 font-medium">.STEP / .STP</span> ou <span class="text-amber-400 font-medium">.STL</span>',
+                presets: [],
+                materials: [
+                    { id: 'cnc_pead', name: 'PEAD / Polietileno', desc: 'Plástico técnico usinado', density: 0.96, getPrice: () => appConfig.cncPeadPrice },
+                    { id: 'cnc_alu', name: 'Alumínio 6061', desc: 'Alta resistência estrutural', density: 2.70, getPrice: () => appConfig.cncAluPrice },
+                    { id: 'cnc_mdf', name: 'MDF / Compensado Naval', desc: 'Moldes, gabaritos e peças', density: 0.75, getPrice: () => appConfig.cncMdfPrice },
+                    { id: 'cnc_acr', name: 'Acrílico Cast', desc: 'Transparência e acabamento', density: 1.19, getPrice: () => appConfig.cncAcrPrice }
+                ],
+                structures: [
+                    { val: 100, label: 'Bloco 100%', hint: 'Usinado' }
+                ],
+                qualities: [
+                    { id: 'rough', label: 'Desbaste', desc: 'Funcional rápido', timeMult: 0.75 },
+                    { id: 'std', label: 'Padrão CNC', desc: 'Tolerância ±0.1mm', timeMult: 1.00 },
+                    { id: 'fine', label: 'Acabamento Fino', desc: 'Passe de precisão', timeMult: 1.45 }
+                ],
+                finishes: [
+                    { id: 'raw', name: 'Usinado Padrão', desc: 'Rebarbação básica' },
+                    { id: 'painted', name: 'Lixamento Fino', desc: 'Acabamento escovado/liso' }
+                ]
+            }
+        };
+
+        // Estado global da cotação
+        const state = {
+            service: 'fdm',
+            fileName: 'Nenhum arquivo carregado',
+            hasFile: false,
+            baseDims: { x: 0, y: 0, z: 0 }, // em milímetros (mm) internamente
+            baseVolumeCm3: 0,
+            baseSurfaceCm2: 0,
+            scale: 1,
+            preset: 'decor',
+            material: 'pla',
+            structure: 15,
+            quality: '0.20',
+            withSeam: false,
+            finish: 'painted',
+            qty: 1,
+            lastQuote: {
+                unitPrice: 0,
+                totalPrice: 0,
+                hours: 0,
+                consumptionText: '0 g',
+                dx: 0,
+                dy: 0,
+                dz: 0
+            }
+        };
+
+        // 2. VISUALIZADOR 3D (THREE.JS)
+        let scene, camera, renderer, controls, currentMesh, buildPlateGrid;
+
+        function initThreeViewer() {
+            const container = document.getElementById('viewerContainer');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 20000);
+            camera.position.set(220, 180, 240);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+
+            // Iluminação de estúdio
+            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.9);
+            scene.add(hemiLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight1.position.set(250, 400, 300);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+            dirLight2.position.set(-250, 180, -200);
+            scene.add(dirLight2);
+
+            // Mesa de impressão de referência (800mm x 800mm = 80cm x 80cm)
+            buildPlateGrid = new THREE.GridHelper(800, 16, 0x38bdf8, 0x1e293b);
+            buildPlateGrid.material.opacity = 0.35;
+            buildPlateGrid.material.transparent = true;
+            scene.add(buildPlateGrid);
+
+            window.addEventListener('resize', onWindowResize);
+            animateViewer();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('viewerContainer');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animateViewer() {
+            requestAnimationFrame(animateViewer);
+            if (controls) controls.update();
+            if (renderer && scene && camera) renderer.render(scene, camera);
+        }
+
+        function computeMeshVolumeAndArea(geometry) {
+            const pos = geometry.attributes.position;
+            if (!pos) return { volumeMm3: 0, areaMm2: 0 };
+
+            const index = geometry.index;
+            let volume = 0;
+            let area = 0;
+
+            const vA = new THREE.Vector3();
+            const vB = new THREE.Vector3();
+            const vC = new THREE.Vector3();
+            const cb = new THREE.Vector3();
+            const ab = new THREE.Vector3();
+            const cross = new THREE.Vector3();
+
+            const triCount = index ? index.count / 3 : pos.count / 3;
+
+            for (let i = 0; i < triCount; i++) {
+                const i0 = index ? index.getX(i * 3) : i * 3;
+                const i1 = index ? index.getX(i * 3 + 1) : i * 3 + 1;
+                const i2 = index ? index.getX(i * 3 + 2) : i * 3 + 2;
+
+                vA.fromBufferAttribute(pos, i0);
+                vB.fromBufferAttribute(pos, i1);
+                vC.fromBufferAttribute(pos, i2);
+
+                // Volume assinado do tetraedro
+                cross.crossVectors(vB, vC);
+                volume += vA.dot(cross) / 6.0;
+
+                // Área do triângulo
+                cb.subVectors(vC, vB);
+                ab.subVectors(vA, vB);
+                cb.cross(ab);
+                area += cb.length() * 0.5;
+            }
+
+            return {
+                volumeMm3: Math.abs(volume),
+                areaMm2: area
+            };
+        }
+
+        function setLoadedGeometry(geometry, fileName, formatLabel) {
+            if (currentMesh) {
+                scene.remove(currentMesh);
+                if (currentMesh.geometry) currentMesh.geometry.dispose();
+                if (currentMesh.material) currentMesh.material.dispose();
+            }
+
+            geometry.computeVertexNormals();
+            geometry.computeBoundingBox();
+
+            const bbox = geometry.boundingBox;
+            const center = new THREE.Vector3();
+            bbox.getCenter(center);
+
+            // Centraliza em X e Y (Z na cena) e apoia a base no plano Y = 0
+            geometry.translate(-center.x, -bbox.min.y, -center.z);
+            geometry.computeBoundingBox();
+
+            const size = new THREE.Vector3();
+            geometry.boundingBox.getSize(size);
+
+            const { volumeMm3, areaMm2 } = computeMeshVolumeAndArea(geometry);
+            const fallbackVolMm3 = size.x * size.y * size.z * 0.35;
+            const validVolMm3 = volumeMm3 > 1 ? volumeMm3 : fallbackVolMm3;
+
+            state.baseDims = { x: size.x, y: size.z, z: size.y }; // Three.js Y é altura Z na mesa
+            state.baseVolumeCm3 = validVolMm3 / 1000;
+            state.baseSurfaceCm2 = areaMm2 / 100;
+            state.scale = 1;
+            state.hasFile = true;
+            state.fileName = fileName;
+
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                roughness: 0.32,
+                metalness: 0.18
+            });
+
+            currentMesh = new THREE.Mesh(geometry, material);
+            scene.add(currentMesh);
+
+            // Atualiza UI
+            document.getElementById('dropOverlay').classList.add('hidden');
+            document.getElementById('fileNameLabel').textContent = fileName;
+            const badge = document.getElementById('fileFormatBadge');
+            badge.textContent = formatLabel;
+            badge.classList.remove('hidden');
+
+            document.getElementById('scaleSlider').value = 100;
+            document.getElementById('scaleInput').value = 100;
+
+            fitCameraToObject();
+            recalculateQuote();
+        }
+
+        function fitCameraToObject() {
+            if (!currentMesh) return;
+            const box = new THREE.Box3().setFromObject(currentMesh);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            const maxDim = Math.max(size.x, size.y, size.z, 50);
+            const dist = maxDim * 1.85;
+
+            camera.position.set(center.x + dist * 0.75, center.y + dist * 0.65, center.z + dist * 0.85);
+            controls.target.copy(center);
+            controls.update();
+        }
+
+        function rotateModelAxis(axis) {
+            if (!currentMesh) {
+                showToast('Carregue um modelo 3D antes de rotacionar.');
+                return;
+            }
+            const angle = Math.PI / 2;
+            if (axis === 'x') currentMesh.geometry.rotateX(angle);
+            if (axis === 'y') currentMesh.geometry.rotateZ(angle);
+            if (axis === 'z') currentMesh.geometry.rotateY(angle);
+
+            currentMesh.geometry.computeBoundingBox();
+            const bbox = currentMesh.geometry.boundingBox;
+            const center = new THREE.Vector3();
+            bbox.getCenter(center);
+            currentMesh.geometry.translate(-center.x, -bbox.min.y, -center.z);
+            currentMesh.geometry.computeBoundingBox();
+
+            const size = new THREE.Vector3();
+            currentMesh.geometry.boundingBox.getSize(size);
+            state.baseDims = { x: size.x, y: size.z, z: size.y };
+
+            fitCameraToObject();
+            recalculateQuote();
+        }
+
+        function applyScaleValue(pct) {
+            const clamped = Math.max(5, Math.min(2000, Number(pct) || 100));
+            state.scale = clamped / 100;
+
+            document.getElementById('scaleSlider').value = Math.min(300, Math.max(25, Math.round(clamped)));
+            document.getElementById('scaleInput').value = Math.round(clamped);
+
+            if (currentMesh) {
+                currentMesh.scale.set(state.scale, state.scale, state.scale);
+                fitCameraToObject();
+            }
+            recalculateQuote();
+        }
+
+        function updateScaleFromSlider(val) {
+            applyScaleValue(val);
+        }
+
+        function updateScaleFromInput(val) {
+            applyScaleValue(val);
+        }
+
+        function updateScaleFromTargetHeight(targetCm) {
+            const desiredCm = Number(targetCm);
+            if (!desiredCm || desiredCm <= 0) return;
+            if (!state.baseDims.z || state.baseDims.z <= 0) {
+                showToast('Carregue uma peça ou exemplo antes de editar a altura.');
+                return;
+            }
+            const desiredMm = desiredCm * 10;
+            const newPct = (desiredMm / state.baseDims.z) * 100;
+            applyScaleValue(newPct);
+        }
+
+        function loadSampleModel(type) {
+            let geometry;
+            let name;
+            if (type === 'large') {
+                // Peça de referência 100 cm (1 metro) de altura -> R$ 2.200,00 com acabamento
+                geometry = new THREE.CylinderGeometry(165, 210, 1000, 40);
+                name = 'peca_referencia_100cm.stl';
+            } else if (type === 'ref300') {
+                // Peça de referência 30 cm de altura -> R$ 400,00 com acabamento
+                geometry = new THREE.CylinderGeometry(50, 63, 300, 36);
+                name = 'peca_referencia_30cm.stl';
+            } else {
+                // Peça técnica demonstrativa ~12 cm
+                geometry = new THREE.TorusKnotGeometry(36, 11, 96, 16);
+                name = 'suporte_tecnico_12cm.stl';
+            }
+            setLoadedGeometry(geometry, name, 'STL');
+        }
+
+        // 3. UPLOAD E LEITURA DE ARQUIVOS (.STL & .STEP)
+        function triggerFileInput() {
+            document.getElementById('fileInput').click();
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                processUploadedFile(e.dataTransfer.files[0]);
+            }
+        }
+
+        function handleFileUpload(e) {
+            if (e.target && e.target.files && e.target.files.length > 0) {
+                processUploadedFile(e.target.files[0]);
+            }
+        }
+
+        async function processUploadedFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (!['stl', 'step', 'stp'].includes(ext)) {
+                showToast('Formato não suportado. Envie arquivos .STL ou .STEP/.STP.');
+                return;
+            }
+
+            const loadingEl = document.getElementById('loadingOverlay');
+            loadingEl.classList.remove('hidden');
+
+            try {
+                const buffer = await file.arrayBuffer();
+                if (ext === 'stl') {
+                    const loader = new THREE.STLLoader();
+                    const geometry = loader.parse(buffer);
+                    setLoadedGeometry(geometry, file.name, 'STL');
+                } else {
+                    const geometry = await parseStepWithOcct(buffer);
+                    setLoadedGeometry(geometry, file.name, 'STEP');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Não foi possível ler o arquivo 3D. Verifique se a malha é válida.');
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+        async function parseStepWithOcct(arrayBuffer) {
+            if (typeof occtimportjs !== 'function') {
+                throw new Error('Biblioteca OCCT indisponível.');
+            }
+            const occt = await occtimportjs();
+            const fileBuffer = new Uint8Array(arrayBuffer);
+            const result = occt.ReadStepFile(fileBuffer, null);
+
+            if (!result || !result.meshes || result.meshes.length === 0) {
+                throw new Error('Nenhuma malha encontrada no STEP.');
+            }
+
+            const positions = [];
+            const indices = [];
+            let vertexOffset = 0;
+
+            for (const mesh of result.meshes) {
+                const posArr = mesh.attributes.position.array;
+                for (let i = 0; i < posArr.length; i++) {
+                    positions.push(posArr[i]);
+                }
+                if (mesh.index && mesh.index.array) {
+                    const idxArr = mesh.index.array;
+                    for (let i = 0; i < idxArr.length; i++) {
+                        indices.push(idxArr[i] + vertexOffset);
+                    }
+                }
+                vertexOffset += posArr.length / 3;
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            if (indices.length > 0) {
+                geometry.setIndex(indices);
+            }
+            return geometry;
+        }
+
+        // 4. INTERFACE DE OPÇÕES E PRESETS
+        function selectService(srv) {
+            state.service = srv;
+            const catalog = SERVICE_CATALOG[srv];
+
+            document.querySelectorAll('.srv-tab-btn').forEach(btn => {
+                btn.className = 'srv-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent';
+            });
+            const activeBtn = document.getElementById(`srv-btn-${srv}`);
+            if (activeBtn) {
+                activeBtn.className = 'srv-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm';
+            }
+
+            document.getElementById('serviceDot').className = `w-2 h-2 rounded-full ${catalog.dotColor} animate-pulse`;
+            document.getElementById('acceptedFormatsHint').innerHTML = catalog.formatsHint;
+
+            // Define padrões da modalidade
+            if (srv === 'fdm') {
+                state.preset = 'decor';
+                state.material = 'pla';
+                state.structure = 15;
+                state.quality = '0.20';
+                state.finish = 'painted';
+            } else if (srv === 'resin') {
+                state.preset = null;
+                state.material = 'res_std';
+                state.structure = 100;
+                state.quality = '0.05';
+                state.finish = 'raw';
+            } else {
+                state.preset = null;
+                state.material = 'cnc_pead';
+                state.structure = 100;
+                state.quality = 'std';
+                state.finish = 'raw';
+            }
+
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function renderServiceOptions() {
+            const catalog = SERVICE_CATALOG[state.service];
+
+            // Presets (somente FDM)
+            const sectionPreset = document.getElementById('sectionPreset');
+            const presetGrid = document.getElementById('presetGrid');
+            if (catalog.presets && catalog.presets.length > 0) {
+                sectionPreset.classList.remove('hidden');
+                presetGrid.innerHTML = catalog.presets.map(p => {
+                    const active = state.preset === p.id;
+                    return `
+                        <button type="button" onclick="selectPreset('${p.id}')"
+                            class="p-2.5 rounded-xl border text-left transition-all ${active ? 'bg-sky-500/15 border-sky-500/50 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                            <div class="text-xs font-semibold">${p.name}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${p.desc}</div>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                sectionPreset.classList.add('hidden');
+            }
+
+            // Materiais
+            const matGrid = document.getElementById('materialGrid');
+            matGrid.innerHTML = catalog.materials.map(m => {
+                const active = state.material === m.id;
+                return `
+                    <button type="button" onclick="selectMaterial('${m.id}')"
+                        class="p-2.5 rounded-xl border text-left transition-all ${active ? 'bg-sky-500/15 border-sky-500/50 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                        <div class="text-xs font-semibold">${m.name}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5 truncate">${m.desc}</div>
+                    </button>
+                `;
+            }).join('');
+            const currentMat = catalog.materials.find(m => m.id === state.material);
+            if (currentMat) {
+                document.getElementById('materialBadgeInfo').textContent = currentMat.desc;
+            }
+
+            // Estrutura / Preenchimento
+            const strGrid = document.getElementById('structureGrid');
+            strGrid.className = `grid grid-cols-${Math.min(5, catalog.structures.length)} gap-1.5`;
+            strGrid.innerHTML = catalog.structures.map(s => {
+                const active = state.structure === s.val;
+                return `
+                    <button type="button" onclick="selectStructure(${s.val})"
+                        class="py-2 px-1.5 rounded-xl border text-center transition-all ${active ? 'bg-sky-500/15 border-sky-500/50 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                        <div class="text-xs font-bold">${s.label}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${s.hint}</div>
+                    </button>
+                `;
+            }).join('');
+
+            // Qualidade
+            const qualGrid = document.getElementById('qualityGrid');
+            qualGrid.className = `grid grid-cols-${catalog.qualities.length} gap-2`;
+            qualGrid.innerHTML = catalog.qualities.map(q => {
+                const active = state.quality === q.id;
+                return `
+                    <button type="button" onclick="selectQuality('${q.id}')"
+                        class="p-2 rounded-xl border text-center transition-all ${active ? 'bg-sky-500/15 border-sky-500/50 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                        <div class="text-xs font-semibold">${q.label}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">${q.desc}</div>
+                    </button>
+                `;
+            }).join('');
+
+            // Montagem / Emenda (somente FDM)
+            const sectionSeam = document.getElementById('sectionSeam');
+            if (state.service === 'fdm') {
+                sectionSeam.classList.remove('hidden');
+                setSeamOption(state.withSeam, true);
+            } else {
+                sectionSeam.classList.add('hidden');
+            }
+
+            // Acabamento
+            const finGrid = document.getElementById('finishGrid');
+            finGrid.innerHTML = catalog.finishes.map(f => {
+                const active = state.finish === f.id;
+                return `
+                    <button type="button" onclick="selectFinish('${f.id}')"
+                        class="p-2.5 rounded-xl border text-left transition-all ${active ? 'bg-sky-500/15 border-sky-500/50 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                        <div class="text-xs font-semibold">${f.name}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${f.desc}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectPreset(presetId) {
+            const catalog = SERVICE_CATALOG.fdm;
+            const preset = catalog.presets.find(p => p.id === presetId);
+            if (!preset) return;
+
+            state.preset = preset.id;
+            state.material = preset.material;
+            state.structure = preset.structure;
+            state.quality = preset.quality;
+
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function selectMaterial(matId) {
+            state.material = matId;
+            state.preset = null;
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function selectStructure(val) {
+            state.structure = val;
+            state.preset = null;
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function selectQuality(qualId) {
+            state.quality = qualId;
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function setSeamOption(withSeam, skipCalc = false) {
+            state.withSeam = withSeam;
+            const btnNo = document.getElementById('seam-no');
+            const btnYes = document.getElementById('seam-yes');
+
+            if (!withSeam) {
+                btnNo.className = 'seam-btn p-2.5 rounded-xl border text-left transition-all bg-sky-500/15 border-sky-500/50 text-white';
+                btnYes.className = 'seam-btn p-2.5 rounded-xl border text-left transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700';
+            } else {
+                btnYes.className = 'seam-btn p-2.5 rounded-xl border text-left transition-all bg-sky-500/15 border-sky-500/50 text-white';
+                btnNo.className = 'seam-btn p-2.5 rounded-xl border text-left transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700';
+            }
+
+            if (!skipCalc) recalculateQuote();
+        }
+
+        function selectFinish(finId) {
+            state.finish = finId;
+            renderServiceOptions();
+            recalculateQuote();
+        }
+
+        function changeQty(delta) {
+            const input = document.getElementById('qtyInput');
+            const next = Math.max(1, Math.min(500, (Number(input.value) || 1) + delta));
+            input.value = next;
+            recalculateQuote();
+        }
+
+        function updateMachineAlerts(dx, dy, dz) {
+            const box = document.getElementById('machineAlertBox');
+            const title = document.getElementById('machineAlertTitle');
+            const desc = document.getElementById('machineAlertDesc');
+
+            if (!state.hasFile || state.service !== 'fdm') {
+                box.classList.add('hidden');
+                return;
+            }
+
+            const exceedsSingle = dx > 800 || dy > 800 || dz > 1000;
+            const largeFormat = dx > 300 || dy > 300 || dz > 300;
+
+            if (exceedsSingle && !state.withSeam) {
+                box.className = 'rounded-xl p-3.5 border text-xs flex items-start gap-3 bg-amber-500/10 border-amber-500/30 text-amber-200';
+                title.textContent = 'Dimensão acima do volume único (80×80×100 cm)';
+                desc.textContent = 'Recomendamos selecionar a opção "Com Emenda" para seccionamento técnico e menor custo.';
+                box.classList.remove('hidden');
+            } else if (largeFormat) {
+                box.className = 'rounded-xl p-3.5 border text-xs flex items-start gap-3 bg-sky-500/10 border-sky-500/30 text-sky-200';
+                title.textContent = 'Produção em Impressora de Grande Formato';
+                desc.textContent = state.withSeam
+                    ? 'Peça configurada com emenda técnica para otimização de prazo e custo.'
+                    : 'Peça única monolítica sem emendas até 80×80×100 cm.';
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        // 5. MOTOR DE CÁLCULO E ORÇAMENTO
+        function recalculateQuote() {
+            const dx = state.baseDims.x * state.scale;
+            const dy = state.baseDims.y * state.scale;
+            const dz = state.baseDims.z * state.scale;
+            const volCm3 = state.baseVolumeCm3 * Math.pow(state.scale, 3);
+            const areaCm2 = state.baseSurfaceCm2 * Math.pow(state.scale, 2);
+
+            document.getElementById('dimX').textContent = `${(dx / 10).toFixed(1)} cm`;
+            document.getElementById('dimY').textContent = `${(dy / 10).toFixed(1)} cm`;
+            document.getElementById('dimZ').textContent = `${(dz / 10).toFixed(1)} cm`;
+            document.getElementById('dimVol').textContent = `${volCm3.toFixed(1)} cm³`;
+
+            const targetHeightEl = document.getElementById('targetHeightInput');
+            if (targetHeightEl && document.activeElement !== targetHeightEl) {
+                targetHeightEl.value = dz > 0 ? Number((dz / 10).toFixed(1)) : '';
+            }
+
+            updateMachineAlerts(dx, dy, dz);
+
+            const qty = Math.max(1, Number(document.getElementById('qtyInput').value) || 1);
+            state.qty = qty;
+
+            if (!state.hasFile || volCm3 <= 0) {
+                document.getElementById('estTimeLabel').textContent = '0h 00m';
+                document.getElementById('estWeightLabel').textContent = '0 g';
+                document.getElementById('unitPriceLabel').textContent = 'R$ 0,00';
+                document.getElementById('totalPriceLabel').textContent = 'R$ 0,00';
+                document.getElementById('discountBadge').classList.add('hidden');
+                return;
+            }
+
+            const catalog = SERVICE_CATALOG[state.service];
+            const matObj = catalog.materials.find(m => m.id === state.material) || catalog.materials[0];
+            const qualObj = catalog.qualities.find(q => q.id === state.quality) || catalog.qualities[0];
+
+            let unitCost = 0;
+            let totalHours = 0;
+            let consumptionText = '';
+
+            if (state.service === 'fdm') {
+                // Cálculo físico de consumo e tempo de impressão
+                const shellVolCm3 = Math.min(volCm3, areaCm2 * 0.14);
+                const innerVolCm3 = Math.max(0, volCm3 - shellVolCm3);
+                const effectiveVolCm3 = shellVolCm3 + innerVolCm3 * (state.structure / 100);
+
+                const weightGrams = effectiveVolCm3 * matObj.density * 1.06; // +6% suportes/purga
+                const materialCost = (weightGrams / 1000) * matObj.getPrice();
+
+                totalHours = (effectiveVolCm3 / appConfig.fdmFlowCm3PerHour) * qualObj.timeMult + 0.35;
+                const maxDimMm = Math.max(dx, dy, dz);
+                const isLargeMachine = maxDimMm > 300;
+                const hourRate = isLargeMachine ? appConfig.fdmGigaHourRate : appConfig.fdmHourRate;
+
+                const rawVolumetricCost = materialCost + (totalHours * hourRate);
+                const dimCm = maxDimMm / 10;
+
+                // Acabamento (Lixamento + Primer) proporcional: R$ 5,00/cm (30cm = R$ 150 | 100cm = R$ 500)
+                const calibratedFinishCost = state.finish === 'painted'
+                    ? (dimCm * 5.0)
+                    : 0;
+                // Curva calibrada somente para a impressão (referência base: PETG, 2% infill, 0.20mm, sem emenda):
+                // 30cm = R$ 250 (+ R$ 150 acabamento = R$ 400) | 100cm = R$ 1.900 (+ R$ 500 acabamento = R$ 2.400)
+                if (maxDimMm > 220) {
+                    const basePrintCurve = 0.8122 * Math.pow(dimCm, 1.68455);
+
+                    // Cálculo proporcional real da casca + reenchimento (base de referência = 2%)
+                    const baselineEffectiveVolCm3 = shellVolCm3 + innerVolCm3 * 0.02;
+                    const volRatio = baselineEffectiveVolCm3 > 0
+                        ? (effectiveVolCm3 / baselineEffectiveVolCm3)
+                        : 1;
+                    const infillFactor = state.structure <= 2
+                        ? 1.0
+                        : (1.0 + Math.max(0, volRatio - 1) * 0.35);
+
+                    // Fator de material e qualidade (aplicados apenas à impressão; PETG = referência 1.00)
+                    const matFactor = matObj.id === 'abs' ? 1.06 : (matObj.id === 'tpu' ? 1.12 : (matObj.id === 'pla' ? 0.97 : 1.0));
+                    const qualFactor = qualObj.id === '0.12' ? 1.22 : (qualObj.id === '0.28' ? 0.88 : 1.0);
+
+                    const printPrice = basePrintCurve * matFactor * infillFactor * qualFactor;
+                    unitCost = printPrice + calibratedFinishCost;
+                } else {
+                    const smallPaintCost = state.finish === 'painted'
+                        ? (dimCm >= 10 ? calibratedFinishCost : (appConfig.fdmPaintBase + areaCm2 * appConfig.fdmPaintPerCm2))
+                        : 0;
+                    unitCost = rawVolumetricCost + smallPaintCost;
+                }
+
+                // Peça com emenda é mais econômica que peça única sem emenda
+                if (state.withSeam) {
+                    const seamFactor = (appConfig.seamMultiplier && appConfig.seamMultiplier < 1) ? appConfig.seamMultiplier : 0.88;
+                    unitCost *= seamFactor;
+                }
+
+                unitCost = Math.max(unitCost, appConfig.minFdmPrice);
+                consumptionText = `${weightGrams.toFixed(0)} g`;
+
+            } else if (state.service === 'resin') {
+                const fillRatio = state.structure === 100 ? 1.0 : 0.42;
+                const resinMl = volCm3 * fillRatio * 1.12;
+                const matCost = (resinMl / 1000) * matObj.getPrice();
+
+                totalHours = (dz / appConfig.resZSpeedMmPerHour) * qualObj.timeMult + 0.4;
+                const finishCost = state.finish === 'painted' ? (25 + areaCm2 * 0.12) : 0;
+
+                unitCost = Math.max(appConfig.minResinPrice, matCost + totalHours * appConfig.resHourRate + finishCost);
+                consumptionText = `${resinMl.toFixed(0)} ml`;
+
+            } else {
+                // CNC Router
+                const stockVolCm3 = (dx * dy * dz) / 1000;
+                const matCost = stockVolCm3 * matObj.getPrice();
+                const removedVolCm3 = Math.max(0, stockVolCm3 - volCm3);
+
+                totalHours = ((removedVolCm3 / 45) + (areaCm2 / 180)) * qualObj.timeMult + 0.45;
+                const finishCost = state.finish === 'painted' ? (30 + areaCm2 * 0.14) : 0;
+
+                unitCost = Math.max(appConfig.minCncPrice, appConfig.cncSetupFee + matCost + totalHours * appConfig.cncHourRate + finishCost);
+                consumptionText = `${stockVolCm3.toFixed(0)} cm³`;
+            }
+
+            // Desconto progressivo por lote (2% por peça extra, até 20%)
+            const discountPct = qty > 1 ? Math.min(0.20, (qty - 1) * 0.02) : 0;
+            const discountedUnit = unitCost * (1 - discountPct);
+            const totalPrice = discountedUnit * qty;
+
+            const hrs = Math.floor(totalHours);
+            const mins = Math.round((totalHours - hrs) * 60);
+
+            document.getElementById('estTimeLabel').textContent = `${hrs}h ${String(mins).padStart(2, '0')}m`;
+            document.getElementById('estWeightLabel').textContent = consumptionText;
+            document.getElementById('unitPriceLabel').textContent = formatBRL(discountedUnit);
+            document.getElementById('totalPriceLabel').textContent = formatBRL(totalPrice);
+
+            const discountBadge = document.getElementById('discountBadge');
+            if (discountPct > 0) {
+                discountBadge.textContent = `Desconto de ${(discountPct * 100).toFixed(0)}% por lote aplicado`;
+                discountBadge.classList.remove('hidden');
+            } else {
+                discountBadge.classList.add('hidden');
+            }
+
+            state.lastQuote = {
+                unitPrice: discountedUnit,
+                totalPrice,
+                hours: totalHours,
+                consumptionText,
+                dx,
+                dy,
+                dz
+            };
+        }
+
+        function formatBRL(val) {
+            return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        // 6. ENVIO PARA WHATSAPP
+        function sendToWhatsApp() {
+            if (!state.hasFile) {
+                showToast('Carregue um arquivo 3D antes de enviar o orçamento.');
+                return;
+            }
+
+            const catalog = SERVICE_CATALOG[state.service];
+            const presetObj = catalog.presets ? catalog.presets.find(p => p.id === state.preset) : null;
+            const matObj = catalog.materials.find(m => m.id === state.material) || catalog.materials[0];
+            const strObj = catalog.structures.find(s => s.val === state.structure) || catalog.structures[0];
+            const qualObj = catalog.qualities.find(q => q.id === state.quality) || catalog.qualities[0];
+            const finObj = catalog.finishes.find(f => f.id === state.finish) || catalog.finishes[0];
+            const q = state.lastQuote;
+
+            const srvName = state.service === 'fdm' ? 'Impressão 3D FDM' : (state.service === 'resin' ? 'Impressão 3D Resina' : 'Usinagem CNC Router');
+
+            let msg = `Olá, *Emir Lab 3D*! Gostaria de fechar este orçamento:\n\n`;
+            msg += `*Arquivo:* ${state.fileName}\n`;
+            msg += `*Modalidade:* ${srvName}\n`;
+            if (state.service === 'fdm' && presetObj) {
+                msg += `*Tipo:* ${presetObj.name}\n`;
+            }
+            msg += `*Dimensões:* ${(q.dx / 10).toFixed(1)} × ${(q.dy / 10).toFixed(1)} × ${(q.dz / 10).toFixed(1)} cm\n`;
+            msg += `*Material:* ${matObj.name}\n`;
+            msg += `*Estrutura:* ${strObj.label} | *Qualidade:* ${qualObj.label}\n`;
+            if (state.service === 'fdm') {
+                msg += `*Montagem:* ${state.withSeam ? 'Com Emenda' : 'Sem Emenda'}\n`;
+            }
+            msg += `*Acabamento:* ${finObj.name}\n`;
+            msg += `*Quantidade:* ${state.qty} un.\n`;
+            msg += `*Valor Unitário:* ${formatBRL(q.unitPrice)}\n`;
+            msg += `*Total Estimado:* *${formatBRL(q.totalPrice)}*\n\n`;
+            msg += `Vou anexar o arquivo 3D aqui na conversa para confirmação!`;
+
+            const phone = (appConfig.whatsapp || '5575998478591').replace(/\D/g, '');
+            const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+
+        // 7. PAINEL ADMINISTRATIVO E SINCRONIZAÇÃO PLANILHA
+        function handleLogoSecretClick() {
+            logoClickCount++;
+            clearTimeout(logoClickTimer);
+            logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 1800);
+
+            if (logoClickCount >= 5) {
+                logoClickCount = 0;
+                if (adminUnlocked) {
+                    openConfigModal();
+                } else {
+                    document.getElementById('adminPinInput').value = '';
+                    document.getElementById('pinModal').classList.remove('hidden');
+                    setTimeout(() => document.getElementById('adminPinInput').focus(), 50);
+                }
+            }
+        }
+
+        function closePinModal() {
+            document.getElementById('pinModal').classList.add('hidden');
+        }
+
+        function verifyAdminPin() {
+            const val = document.getElementById('adminPinInput').value;
+            if (val === ADMIN_PIN) {
+                adminUnlocked = true;
+                closePinModal();
+                openConfigModal();
+            } else {
+                showToast('PIN incorreto.');
+            }
+        }
+
+        function openConfigModal() {
+            document.getElementById('cfg_pla_price').value = appConfig.plaPrice;
+            document.getElementById('cfg_petg_price').value = appConfig.petgPrice;
+            document.getElementById('cfg_abs_price').value = appConfig.absPrice;
+            document.getElementById('cfg_tpu_price').value = appConfig.tpuPrice;
+            document.getElementById('cfg_fdm_hour').value = appConfig.fdmHourRate;
+            document.getElementById('cfg_fdm_flow').value = appConfig.fdmFlowCm3PerHour;
+            document.getElementById('cfg_fdm_paint').value = appConfig.fdmPaintPerCm2;
+
+            document.getElementById('cfg_res_std').value = appConfig.resStdPrice;
+            document.getElementById('cfg_res_abs').value = appConfig.resAbsPrice;
+            document.getElementById('cfg_res_flex').value = appConfig.resFlexPrice;
+            document.getElementById('cfg_res_temp').value = appConfig.resTempPrice;
+            document.getElementById('cfg_res_hour').value = appConfig.resHourRate;
+            document.getElementById('cfg_res_zspeed').value = appConfig.resZSpeedMmPerHour;
+
+            document.getElementById('cfg_cnc_pead').value = appConfig.cncPeadPrice;
+            document.getElementById('cfg_cnc_alu').value = appConfig.cncAluPrice;
+            document.getElementById('cfg_cnc_mdf').value = appConfig.cncMdfPrice;
+            document.getElementById('cfg_cnc_acr').value = appConfig.cncAcrPrice;
+            document.getElementById('cfg_cnc_hour').value = appConfig.cncHourRate;
+            document.getElementById('cfg_cnc_setup').value = appConfig.cncSetupFee;
+
+            document.getElementById('cfg_whatsapp').value = appConfig.whatsapp;
+            document.getElementById('cfg_min_fdm').value = appConfig.minFdmPrice;
+            document.getElementById('cfg_min_resin').value = appConfig.minResinPrice;
+            document.getElementById('cfg_min_cnc').value = appConfig.minCncPrice;
+            document.getElementById('cfg_sheetCsvUrl').value = appConfig.sheetCsvUrl || '';
+
+            document.getElementById('configModal').classList.remove('hidden');
+        }
+
+        function closeConfigModal() {
+            document.getElementById('configModal').classList.add('hidden');
+        }
+
+        function switchConfigTab(tab) {
+            ['fdm', 'resin', 'cnc', 'general'].forEach(t => {
+                document.getElementById(`cfgPanel-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`cfgTab-${t}`);
+                btn.className = t === tab
+                    ? 'cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-400'
+                    : 'cfg-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+            });
+        }
+
+        function saveConfigFromModal() {
+            appConfig.plaPrice = Number(document.getElementById('cfg_pla_price').value) || DEFAULT_CONFIG.plaPrice;
+            appConfig.petgPrice = Number(document.getElementById('cfg_petg_price').value) || DEFAULT_CONFIG.petgPrice;
+            appConfig.absPrice = Number(document.getElementById('cfg_abs_price').value) || DEFAULT_CONFIG.absPrice;
+            appConfig.tpuPrice = Number(document.getElementById('cfg_tpu_price').value) || DEFAULT_CONFIG.tpuPrice;
+            appConfig.fdmHourRate = Number(document.getElementById('cfg_fdm_hour').value) || DEFAULT_CONFIG.fdmHourRate;
+            appConfig.fdmFlowCm3PerHour = Number(document.getElementById('cfg_fdm_flow').value) || DEFAULT_CONFIG.fdmFlowCm3PerHour;
+            appConfig.fdmPaintPerCm2 = Number(document.getElementById('cfg_fdm_paint').value) || DEFAULT_CONFIG.fdmPaintPerCm2;
+
+            appConfig.resStdPrice = Number(document.getElementById('cfg_res_std').value) || DEFAULT_CONFIG.resStdPrice;
+            appConfig.resAbsPrice = Number(document.getElementById('cfg_res_abs').value) || DEFAULT_CONFIG.resAbsPrice;
+            appConfig.resFlexPrice = Number(document.getElementById('cfg_res_flex').value) || DEFAULT_CONFIG.resFlexPrice;
+            appConfig.resTempPrice = Number(document.getElementById('cfg_res_temp').value) || DEFAULT_CONFIG.resTempPrice;
+            appConfig.resHourRate = Number(document.getElementById('cfg_res_hour').value) || DEFAULT_CONFIG.resHourRate;
+            appConfig.resZSpeedMmPerHour = Number(document.getElementById('cfg_res_zspeed').value) || DEFAULT_CONFIG.resZSpeedMmPerHour;
+
+            appConfig.cncPeadPrice = Number(document.getElementById('cfg_cnc_pead').value) || DEFAULT_CONFIG.cncPeadPrice;
+            appConfig.cncAluPrice = Number(document.getElementById('cfg_cnc_alu').value) || DEFAULT_CONFIG.cncAluPrice;
+            appConfig.cncMdfPrice = Number(document.getElementById('cfg_cnc_mdf').value) || DEFAULT_CONFIG.cncMdfPrice;
+            appConfig.cncAcrPrice = Number(document.getElementById('cfg_cnc_acr').value) || DEFAULT_CONFIG.cncAcrPrice;
+            appConfig.cncHourRate = Number(document.getElementById('cfg_cnc_hour').value) || DEFAULT_CONFIG.cncHourRate;
+            appConfig.cncSetupFee = Number(document.getElementById('cfg_cnc_setup').value) || DEFAULT_CONFIG.cncSetupFee;
+
+            appConfig.whatsapp = document.getElementById('cfg_whatsapp').value.trim() || DEFAULT_CONFIG.whatsapp;
+            appConfig.minFdmPrice = Number(document.getElementById('cfg_min_fdm').value) || DEFAULT_CONFIG.minFdmPrice;
+            appConfig.minResinPrice = Number(document.getElementById('cfg_min_resin').value) || DEFAULT_CONFIG.minResinPrice;
+            appConfig.minCncPrice = Number(document.getElementById('cfg_min_cnc').value) || DEFAULT_CONFIG.minCncPrice;
+            appConfig.sheetCsvUrl = document.getElementById('cfg_sheetCsvUrl').value.trim();
+
+            localStorage.setItem('emir_lab_3d_config_v4', JSON.stringify(appConfig));
+            closeConfigModal();
+            recalculateQuote();
+            showToast('Configurações salvas com sucesso!');
+        }
+
+        function resetDefaultConfig() {
+            appConfig = { ...DEFAULT_CONFIG };
+            localStorage.removeItem('emir_lab_3d_config_v4');
+            openConfigModal();
+            recalculateQuote();
+            showToast('Valores padrão restaurados.');
+        }
+
+        async function syncFromGoogleSheets() {
+            const url = document.getElementById('cfg_sheetCsvUrl').value.trim();
+            if (!url) {
+                showToast('Cole o link CSV publicado do Google Sheets.');
+                return;
+            }
+            try {
+                const res = await fetch(url);
+                const text = await res.text();
+                const lines = text.split(/\r?\n/);
+                let updated = 0;
+                for (const line of lines) {
+                    const [key, val] = line.split(',').map(s => s ? s.trim().replace(/^"|"$/g, '') : '');
+                    if (key && val && Object.prototype.hasOwnProperty.call(appConfig, key)) {
+                        appConfig[key] = isNaN(Number(val)) ? val : Number(val);
+                        updated++;
+                    }
+                }
+                localStorage.setItem('emir_lab_3d_config_v4', JSON.stringify(appConfig));
+                openConfigModal();
+                recalculateQuote();
+                showToast(`Planilha sincronizada (${updated} parâmetros atualizados).`);
+            } catch (e) {
+                showToast('Erro ao acessar o CSV da planilha.');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = document.getElementById('toastMsg');
+            document.getElementById('toastText').textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        // Inicialização
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            initThreeViewer();
+            selectService('fdm');
+        });
+    </script>
+</body>
+</html>
